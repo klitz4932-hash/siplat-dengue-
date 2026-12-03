@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="war"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SIPLAT-DENGUE Triage Kit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦟</text></svg>">
+<style>
+:root{--bg:#f4f1ea;--fg:#16212b;--card:#fff;--mut:#5a6570;--line:#d9d3c4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14191f;--fg:#eef1f4;--card:#1e262e;--mut:#a3adb7;--line:#33404c}}
+:root[data-theme="dark"]{--bg:#14191f;--fg:#eef1f4;--card:#1e262e;--mut:#a3adb7;--line:#33404c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 0;letter-spacing:.5px}
+.sub{color:var(--mut);margin:0 0 8px;font-size:13px}
+svg{width:100%;height:auto;display:block;touch-action:none;cursor:grab;user-select:none}
+svg:active{cursor:grabbing}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:8px 0}
+.days button{border:2px solid transparent;border-radius:8px;padding:8px 0;font:700 13px system-ui;color:#1b1b1b;cursor:pointer}
+.days button.on{border-color:var(--fg)}
+.panel,.beads{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:10px}
+.chip{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.panel h2{font-size:16px;margin:0 0 6px}.panel ul{margin:0;padding-left:20px}.panel li{margin:4px 0}
+.beads h3{margin:0 0 8px;font-size:14px}
+.rope{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.bd{width:30px;height:30px;border-radius:50%;border:2px solid var(--fg);cursor:pointer;transition:transform .25s}
+.bd.s{transform:translateY(18px);opacity:.45}
+.msg{font-size:13px;color:var(--mut);margin-top:22px}
+.warn{color:#c0392b;font-weight:700}
+</style></head><body><main>
+<h1>SIPLAT-DENGUE</h1>
+<p class="sub">Rotating Triage Wheel · i-drag an disc o pilia an Adlaw sa ubos</p>
+<svg id="w" viewBox="-330 -410 660 740" role="img" aria-label="SIPLAT-DENGUE rotating triage wheel"></svg>
+<div class="days" id="days"></div>
+<div class="panel" id="panel"></div>
+<div class="beads"><h3>Bantay-Ihi beads (praktis)</h3><div class="rope" id="rope"></div><div class="msg" id="bm"></div></div>
+</main>
+<script>
+/* ===== CUSTOMIZE HERE =====
+   C  = wedge colors (hex)
+   D  = the 7 days: z = color key (g/y/o/b), h = Gabay header, b = bullet text (**bold**)
+   Cover text, title and icons are in the W.innerHTML block further below. */
+const C={g:'#8FC653',y:'#F4DC6B',o:'#F0AE4E',b:'#9CC3EC'},NAVY='#0D2B45';
+const D=[
+{z:'g',h:'FEB. PHASE: HOME CARE',b:['Tagi sin **paracetamol** kun may hiranat (ayaw pag tagi aspirin or NSAIDS)','Tikangi an pag-rekord san ihi gamit an Bantay-Ihi beads (katuyuan: **4–6 beads/24 hrs**)','Padamoa paginom san mga likido (Oresol, tubig, sabaw)']},
+{z:'g',h:'FEB. PHASE: HYDRATE',b:['Padayon an pag siguro san pag inom tubig ngan pag kontrol sin hiranat','Bantayi an Bantay- ihi beads **kada 6 ka-oras**','Bantayi an mga una nga sinyales san peligro']},
+{z:'y',h:'CRITICAL WATCH (DEFER.)',b:['**PAGBANTAY:** pwede humabobo an hiranat; pero diri nangangahulugan nga talwas na an pasyente','Bantayi sin maupay kun may mga **naguwas na likido** tikang sa sulod sin lawas','Siguraduha nga mayda bisan sayo nga beads nga nakiwa kada 4-6 hours.']},
+{z:'y',h:'CRITICAL PHASE: ALERT',b:['**Panahon nga mas delikado an Dengue**','Bantayi an **pagsuol san tiyan, pagsuka o paminit san kamot** ngan siki','Kon waray makaabot sin 3 nga beads sa sulod san 12 ka oras- **kadto dayun sa RHU.**']},
+{z:'y',h:'CRITICAL PHASE: ALERT',b:['Padayon an **pagpainom sin tubig** ngan papahuwaya sin maupay','Kon may **pagdugo sa lagos o irong** o kun may sobra nga pagkaluya → **IKADTO DAYUN SA RHU**','Ayaw pagpundo sa **pag-ihi** gamit an bantay-ihi beads.']},
+{z:'o',h:'LATE CRITICAL: MONITOR',b:['Bantayi kon may sobra nga likido sa lawas ngan kon nag lala an kondisyon san pasyente','**Padayon an pag monitor** san bantay-ihi beads','**Dada sa RHU** an pasyente kun maluya la gihap o kun nadiri mag inom tubig.']},
+{z:'b',h:'RECOVERY / RHU CHECK',b:['Natitikang bumalik an gana sa pagkaon; normal na liwat an pag ihi ( 6 or sobra pa beads kada adlaw)','Bantayi kon may **pangatol o rashes** sa panit','**Papahuwaya** basi bumalik an kusog','**PAGBANTAY**: sa bisan nano nga adlaw kon may nakitan nga sinyales san peligro- ikadto dayun sa RHU.']}
+];
+const step=360/7,W=document.getElementById('w');
+function wrap(s){const w=[];s.split('**').forEach((p,k)=>p.split(' ').filter(Boolean).forEach(t=>w.push([t,k%2])));w[0][0]='• '+w[0][0];
+ const L=[];let c=[],n=0;w.forEach(x=>{const l=x[0].length+1+(x[1]?.6:0);if(n+l>41&&c.length){L.push(c);c=[];n=0}c.push(x);n+=l});L.push(c);return L}
+let tp='',bt='';
+D.forEach((d,i)=>{const a=(i*step).toFixed(3),f=C[d.z];
+ tp+=`<g data-i="${i}" transform="rotate(${a})"><rect x="-96" y="-286" width="192" height="76" rx="8" fill="${f}" stroke="#fff" stroke-width="2"/><text y="-236" text-anchor="middle" font-size="31" font-weight="800" fill="#111">ADLAW ${i+1}</text></g>`;
+ let y=143,t='';d.b.forEach(b=>{wrap(b).forEach(l=>{t+=`<text x="-119" y="${y}" font-size="10.5" fill="#111">`+l.map(x=>`<tspan${x[1]?' font-weight="700"':''}>${x[0]} </tspan>`).join('')+'</text>';y+=13});y+=2});
+ bt+=`<g data-i="${i}" transform="rotate(${a})"><rect x="-132" y="96" width="264" height="176" rx="8" fill="${f}" stroke="#fff" stroke-width="2"/><text x="-119" y="122" font-size="11.5" font-weight="800" fill="#111">${d.h}</text>${t}</g>`});
+W.innerHTML=`
+<rect x="-58" y="-392" width="116" height="140" rx="40" fill="#FFF8E7" stroke="${NAVY}" stroke-width="3"/>
+<circle cx="0" cy="-352" r="17" style="fill:var(--bg)" stroke="#b08d2e" stroke-width="5"/>
+<defs><clipPath id="ct"><rect x="-80" y="-278" width="160" height="60" rx="8"/></clipPath><clipPath id="cb"><rect x="-122" y="106" width="244" height="154" rx="8"/></clipPath></defs><g clip-path="url(#ct)"><g class="disc"><g id="T">${tp}</g></g></g><g clip-path="url(#cb)"><g class="disc"><g id="U">${bt}</g></g></g>
+<path fill-rule="evenodd" fill="#FFF8E7" stroke="${NAVY}" stroke-width="3" d="M-300,0A300,300 0 1,0 300,0A300,300 0 1,0 -300,0ZM-80,-278h160v60h-160ZM-122,106h244v154h-244Z"/>
+<rect x="-80" y="-278" width="160" height="60" rx="8" fill="none" stroke="${NAVY}" stroke-width="3"/>
+<rect x="-122" y="106" width="244" height="154" rx="8" fill="none" stroke="${NAVY}" stroke-width="3"/>
+<g font-family="system-ui,sans-serif" text-anchor="middle" fill="${NAVY}">
+<text y="-196" font-size="13" font-weight="800" letter-spacing="3">▼ ADLAW ▼</text>
+<text y="-118" font-size="30" font-weight="800">SIPLAT-DENGUE</text>
+<text y="-88" font-size="14" letter-spacing="3">ROTATING TRIAGE WHEEL</text>
+<text y="94" font-size="13" font-weight="800" letter-spacing="3">▲ GABAY ▲</text>
+<text x="-212" y="10" font-size="40">💊</text>
+<text x="212" y="10" font-size="40">🌿</text></g>`;
+const discs=[...W.querySelectorAll('.disc')],T=document.getElementById('T'),U=document.getElementById('U');
+let rot=0,cur=0,dr=null,tw=0;
+const idx=r=>((-Math.round(r/step))%7+7)%7;
+function raise(i){[T,U].forEach(g=>g.appendChild(g.querySelector(`[data-i="${i}"]`)))}
+function setRot(r){rot=r;discs.forEach(d=>d.setAttribute('transform',`rotate(${r})`));const i=idx(r);if(i!==cur){cur=i;raise(i)}}
+function tween(to){cancelAnimationFrame(tw);const f=rot,t0=performance.now();(function s(t){const p=Math.min(1,(t-t0)/380),e=1-Math.pow(1-p,3);setRot(f+(to-f)*e);if(p<1)tw=requestAnimationFrame(s);else show(cur)})(t0)}
+function go(i){const t=-i*step,k=Math.round((rot-t)/360);tween(t+360*k)}
+function ang(e){const r=W.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height*410/740;return Math.atan2(e.clientX-cx,-(e.clientY-cy))*180/Math.PI}
+W.addEventListener('pointerdown',e=>{cancelAnimationFrame(tw);dr={a:ang(e),r:rot};W.setPointerCapture(e.pointerId)});
+W.addEventListener('pointermove',e=>{if(!dr)return;let d=ang(e)-dr.a;d=((d+540)%360)-180;dr.a=ang(e);dr.r+=d;setRot(dr.r)});
+W.addEventListener('pointerup',()=>{if(dr){dr=null;tween(Math.round(rot/step)*step)}});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go((cur+1)%7);if(e.key==='ArrowLeft')go((cur+6)%7)});
+const dv=document.getElementById('days');
+D.forEach((d,i)=>{const b=document.createElement('button');b.textContent=i+1;b.style.background=C[d.z];b.title='Adlaw '+(i+1);b.onclick=()=>go(i);dv.appendChild(b)});
+function show(i){[...dv.children].forEach((b,k)=>b.classList.toggle('on',k===i));
+ document.getElementById('panel').innerHTML=`<h2><span class="chip" style="background:${C[D[i].z]}"></span>ADLAW ${i+1} · ${D[i].h}</h2><ul>${D[i].b.map(b=>'<li>'+b.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</li>').join('')}</ul>`}
+const rope=document.getElementById('rope'),bs=Array(8).fill(0);
+bs.forEach((_,i)=>{const b=document.createElement('div');b.className='bd';b.style.background=i%2?'#f4dc6b':'#4a90d9';b.onclick=()=>{bs[i]^=1;b.classList.toggle('s',!!bs[i]);bm()};rope.appendChild(b)});
+function bm(){const n=bs.reduce((a,b)=>a+b,0);document.getElementById('bm').innerHTML=`${n} nga bead an naiusad (kada pag-ihi, usad hin usa). Katuyuan: 4–6/24 oras. `+(n<3?'<span class="warn">Kon kulang sin 3 sa sulod san 12 ka oras → kadto dayun sa RHU.</span>':'')}
+bm();show(0);raise(0);
+</script></body></html>
